@@ -598,6 +598,8 @@ throughput-benchmark/
 │   ├── deploy-duckdb-warm.sh        # the warm DuckDB server: up | status | clear-cache | down
 │   ├── duckdb-warm.yaml, duckdb_warm_server.py
 │   └── gp3-fast-sc.yaml             # the disk classes: gp3-fast (DuckDB, 850 MB/s), gp3-starrocks-be (283 MB/s x 3)
+├── helm/
+│   └── starrocks-eks-values.yaml    # StarRocks chart values (1 FE, 3 BEs); deploy-starrocks.sh overrides the BEs
 ├── summary/
 │   ├── run.sh
 │   └── summarize.py                 # -> bench-results/BENCH-SUMMARY-<session>.md

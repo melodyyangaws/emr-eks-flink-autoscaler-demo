@@ -14,8 +14,7 @@
 #                                                      (the test's watcher runs it in the cluster);
 #                                                      the release and operator stay, `install` brings it back
 #
-# Copied from ../cdc-pipeline/starrocks/deploy-starrocks.sh, with
-# its chart notes (below). What differs:
+# Values: helm/starrocks-eks-values.yaml (1 FE, 3 BEs), with the BE overrides below:
 #   - The BEs' volumes use StorageClass gp3-starrocks-be (gp3-fast-sc.yaml,
 #     applied here): 283 MB/s / 5333 IOPS each, so the 3 BEs together get the
 #     ~850 MB/s / 16,000 IOPS that gp3-fast gives DuckDB behind its m5.8xlarge.
@@ -29,17 +28,17 @@
 #     Nodes: driver-nodepool (the values file's on-demand / amd64 / m5 stay);
 #     Karpenter picks the size from the requests.
 #   - No catalog setup: querybench/starrocks.sh creates the session's catalogs.
-#   - No install-iam: the FE/BE pods use starrocks-sa, annotated with the EMR
-#     execution role (option 2 of the CDC script's create_iam_service_account).
+#   - No IAM setup: the FE/BE pods use the existing starrocks-sa, annotated with
+#     the EMR execution role (IRSA).
 #   - Logging and .bench-env from lib/common.sh, like every script here.
 #
-# Chart layout notes (kube-starrocks 1.11.x), from the CDC script — they drive
+# Chart layout notes (kube-starrocks 1.11.x) — they drive
 # the shape of this script, so do not "simplify" them back:
 #   * The operator and the cluster are one chart, with one release name. 
 #
 # Knobs: RELEASE_NAME (starrocks), CHART_VERSION (1.11.7), SR_IMAGE_TAG (4.1.4;
-# empty = the chart's floating tag), VALUES_FILE (the CDC pipeline's
-# helm/starrocks-eks-values.yaml), BE_DATACACHE_MEM_BYTES (8350000000),
+# empty = the chart's floating tag), VALUES_FILE
+# (helm/starrocks-eks-values.yaml), BE_DATACACHE_MEM_BYTES (8350000000),
 # BE_CPU (9), BE_MEMORY (38Gi),
 # HEALTHY_TIMEOUT_S (1800, per BE in migrate-be-disks).
 ###############################################################################
@@ -56,10 +55,10 @@ CHART_VERSION=${CHART_VERSION:-1.11.7}
 # Pin the FE/BE image tags; `-` (no colon): SR_IMAGE_TAG="" opts back into the
 # chart's floating appVersion tag. Not IMAGE_TAG: that one is the Flink image's.
 SR_IMAGE_TAG=${SR_IMAGE_TAG-4.1.4}
-# The CDC pipeline's values file: the same cluster shape (3 BEs, 1 FE),
+# The values file: the cluster shape (3 BEs, 1 FE),
 # overridden here for the BEs' storage class, memory and datacache memory
 # (be_overrides).
-VALUES_FILE=${VALUES_FILE:-${BENCH_DIR}/../cdc-pipeline/helm/starrocks-eks-values.yaml}
+VALUES_FILE=${VALUES_FILE:-${BENCH_DIR}/helm/starrocks-eks-values.yaml}
 BE_STORAGE_CLASS=gp3-starrocks-be                   # defined in gp3-fast-sc.yaml
 BE_CPU=${BE_CPU:-9}
 BE_MEMORY=${BE_MEMORY:-38Gi}
@@ -91,7 +90,7 @@ add_helm_repo() {
     helm repo update starrocks >/dev/null
 }
 
-# The BE values over the CDC pipeline's file (helm merges the maps). be.conf
+# The BE values over the values file (helm merges the maps). be.conf
 # comes from configyaml, which replaces the chart's default config string,
 # so that string's six lines are repeated here.
 be_overrides() {
